@@ -119,7 +119,7 @@ export default function Transaksi({ sesi, wargaIdAwal }: { sesi: Sesi; wargaIdAw
                       </button>
                     </li>
                   ))}
-                  {!hasilCari.length && <li className="p-3 text-redup">Tidak ada warga yang cocok. Daftarkan dulu lewat menu Daftar Warga.</li>}
+                  {!hasilCari.length && <li className="p-3 text-redup">{k.siap ? "Tidak ada warga yang cocok. Daftarkan dulu lewat menu Daftar Warga." : "Memuat…"}</li>}
                 </ul>
               </>
             )}
