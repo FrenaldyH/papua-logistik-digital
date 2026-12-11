@@ -5,6 +5,9 @@ import type {
 } from "./types.ts";
 import { JENIS_MASTER } from "./types.ts";
 
+/** M5 baseline: operating cost per transaction before the system, in rupiah. (Asumsi) — set from the baseline study. */
+export const BASELINE_BIAYA_PER_TRANSAKSI = 15_000;
+
 const HARI_MS = 86_400_000;
 const WIT_MS = 9 * 3_600_000; // Papua uses WIT (UTC+9); delivery dates are judged on the local calendar
 

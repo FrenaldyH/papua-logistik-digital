@@ -125,8 +125,29 @@ export interface PermintaanSinkron {
 
 export interface BalasanSinkron {
   cursor: number; // new highest seq
-  peristiwa: Peristiwa[]; // events with seq > request cursor
-  diterima: string[]; // ids of uploaded events now stored
+  peristiwa: Peristiwa[]; // events with seq > request cursor (one page)
+  lagi: boolean; // more pages remain: call again with the new cursor
+  diterima: string[]; // ids of uploaded events now stored (or already stored)
+  ditolak: { id: string; alasan: string }[]; // uploaded events refused by validation or permission
+}
+
+/** A user as replicated from the central server to a district node, so the node can log users in offline. */
+export interface PenggunaNode {
+  id: string;
+  nama: string;
+  peran: Peran;
+  kecamatan: Kecamatan | null;
+  pinHash: string;
+  aktif: boolean;
+}
+
+/** Node -> central sync (ADR-6, second tier). Authenticated with the shared node key. */
+export interface PermintaanNode extends PermintaanSinkron {
+  kecamatan: Kecamatan;
+}
+
+export interface BalasanNode extends BalasanSinkron {
+  pengguna: PenggunaNode[];
 }
 
 export interface Sesi {
