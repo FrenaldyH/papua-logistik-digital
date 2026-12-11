@@ -36,7 +36,7 @@ const BENTUK: Record<Jenis, Cek> = {
   pelunasan: objek({ refId: teks, alur: salahSatu("keluar", "masuk"), jumlah: angka }),
   pengiriman: objek({
     kode: teks, tokoId: teks, jadwalTiba: pola(/^\d{4}-\d{2}-\d{2}$/), komisi: angka,
-    barang: daftar(objek({ barangId: teks, jumlah: positif }), 50),
+    barang: daftar(objek({ barangId: teks, jumlah: positif }), 50, 1),
   }),
   penerimaan: objek({ pengirimanId: teks, mutu: salahSatu("baik", "rusak", "kurang"), catatan: teksOpsional }),
   hitungFisik: objek({ barangId: teks, lokasi: teks, catatanSistem: angka, fisik: angka }),
@@ -67,6 +67,10 @@ export function periksaBentuk(e: unknown, sekarang = new Date()): string | null 
 export function periksaIzin(e: Peristiwa, p: PenggunaNode, kecamatanServer: Kecamatan | null): string | null {
   if (!BOLEH_MEMBUAT[e.jenis].includes(p.peran)) return `peran ${p.peran} tidak boleh membuat ${e.jenis}`;
   if (e.petugasId !== p.id) return "petugas tidak sama dengan pengguna";
+  // An agent must not mark their own commission as paid (would fake M2a): flow keluar is finance-only.
+  if (e.jenis === "pelunasan" && e.data.alur === "keluar" && p.peran !== "keuangan") {
+    return "pembayaran koperasi ke agen/toko hanya dicatat bagian keuangan";
+  }
   if (p.kecamatan && e.kecamatan !== p.kecamatan) return "di luar kecamatan pengguna";
   if (kecamatanServer && e.kecamatan !== kecamatanServer) return "di luar kecamatan node ini";
   if ((e.jenis === "warga" || e.jenis === "toko") && e.data.kecamatan !== e.kecamatan) return "kecamatan data tidak cocok";

@@ -89,6 +89,15 @@ test("a shop account does not receive resident or transaction data (N5)", async 
   assert.ok(!(body as BalasanSinkron).peristiwa.some((e) => e.jenis === "warga" || e.jenis === "transaksi"));
 });
 
+test("field staff may settle a resident's bill but not the cooperative's payment to an agent", async () => {
+  const { body: sesi } = await kirim(`${urlNode}/api/login`, { id: "kader.a", pin: "123456" });
+  const masuk = ev("ev-bayar-masuk", { jenis: "pelunasan", data: { refId: "ev-trx", alur: "masuk", jumlah: 49000 } });
+  const keluar = ev("ev-bayar-keluar", { jenis: "pelunasan", data: { refId: "krm-1", alur: "keluar", jumlah: 50000 } });
+  const { body } = await kirim(`${urlNode}/api/sync`, { cursor: 0, peristiwa: [masuk, keluar] }, sesi.token);
+  assert.deepEqual((body as BalasanSinkron).diterima, ["ev-bayar-masuk"]);
+  assert.deepEqual((body as BalasanSinkron).ditolak.map((d) => d.id), ["ev-bayar-keluar"]);
+});
+
 test("central rejects a node with the wrong key, and requests without a session", async () => {
   const r = await fetch(`${urlPusat}/api/node/sync`, {
     method: "POST", headers: { "content-type": "application/json", "x-kunci-node": "salah" },
