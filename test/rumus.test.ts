@@ -65,6 +65,16 @@ test("district filter and voided transactions", () => {
   assert.equal(v.M4.nilai, 50); // t2 voided, so w2 no longer active
 });
 
+test("duplicate settlements and receipts from offline devices count once", () => {
+  const ganda = [...log,
+    ev("l1b", "pelunasan", { refId: "t1", alur: "masuk", jumlah: 43000 }, "2027-06-20T02:00:00Z"), // later duplicate
+    ev("r2b", "penerimaan", { pengirimanId: "p2", mutu: "rusak" }, "2027-06-25T01:00:00Z"), // second confirmation
+  ];
+  const k = byKode(hitungKpi(bangunKeadaan(ganda), opsi).mov);
+  assert.equal(k.M2b.nilai, 2); // still only the first settlement of t1
+  assert.equal(k.M3.nilai, 50); // still two received shipments, p2 judged by its first receipt
+});
+
 test("supporting indicators", () => {
   const p = byKode(hitungKpi(bangunKeadaan(log), opsi).pendukung);
   assert.equal(p.P1.nilai, 50); // t1 mandiri, t2 assisted

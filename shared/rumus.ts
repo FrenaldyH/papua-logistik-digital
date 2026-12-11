@@ -92,6 +92,19 @@ export function bangunKeadaan(semua: Iterable<Peristiwa>): Keadaan {
   return k;
 }
 
+/**
+ * Earliest event per key. Two offline devices can settle the same bill or confirm the same shipment twice;
+ * only the first one counts, so duplicates never skew M2/M3.
+ */
+export function pertamaPer<E extends Peristiwa>(xs: E[], kunci: (e: E) => string): Map<string, E> {
+  const m = new Map<string, E>();
+  for (const e of xs) {
+    const lama = m.get(kunci(e));
+    if (!lama || e.dibuatPada < lama.dibuatPada) m.set(kunci(e), e);
+  }
+  return m;
+}
+
 // ---------- KPI (MOV M1-M5 + supporting indicators) ----------
 
 export type StatusKpi = "tercapai" | "membaik" | "belum" | "kosong";
@@ -155,7 +168,7 @@ export function hitungKpi(k: Keadaan, o: OpsiKpi): HasilKpi {
 
   // M2: days from the bill (transaksi or pengiriman) being recorded to its settlement, per flow.
   const tagihan = new Map<string, Peristiwa>([...k.transaksi, ...k.pengiriman].map((e) => [e.id, e]));
-  const lunas = k.pelunasan.filter(diJendela).flatMap((p) => {
+  const lunas = [...pertamaPer(k.pelunasan, (p) => p.data.refId).values()].filter(diJendela).flatMap((p) => {
     const ref = tagihan.get(p.data.refId);
     return ref ? [{ alur: p.data.alur, hari: (Date.parse(p.dibuatPada) - Date.parse(ref.dibuatPada)) / HARI_MS }] : [];
   });
@@ -163,7 +176,8 @@ export function hitungKpi(k: Keadaan, o: OpsiKpi): HasilKpi {
 
   // M3: share of received shipments that were late (WIT calendar) or not in good condition.
   const kirim = new Map(k.pengiriman.map((e) => [e.id, e]));
-  const terima = k.penerimaan.filter(diJendela).filter((e) => kirim.has(e.data.pengirimanId));
+  const terima = [...pertamaPer(k.penerimaan, (r) => r.data.pengirimanId).values()]
+    .filter(diJendela).filter((e) => kirim.has(e.data.pengirimanId));
   const gagal = terima.filter((e) => {
     const p = kirim.get(e.data.pengirimanId)!;
     return e.data.mutu !== "baik" || tanggalWIT(e.dibuatPada) > p.data.jadwalTiba;
