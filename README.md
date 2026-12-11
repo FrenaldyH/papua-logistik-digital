@@ -34,5 +34,29 @@ HP kader/agen (PWA, IndexedDB)  ──sinkron saat ada sinyal──►  Node kec
 | `npm test` | Jalankan uji rumus |
 | `npm run typecheck` | Cek tipe TypeScript |
 | `npm run build` | Build PWA ke `dist/` |
+| `npm run seed` | Isi data demo fiktif ke database pusat (`npm run seed:reset` untuk mengulang dari nol) |
+| `npm run pusat` | Server pusat di port 4000 |
+| `npm run node:a` / `node:b` / `node:c` | Node kecamatan di port 4001 / 4002 / 4003, sinkron ke pusat tiap 60 detik |
 
-Butuh Node.js 24 atau lebih baru.
+Butuh Node.js 24 atau lebih baru. Database SQLite tersimpan di `server/data/` (tidak ikut di-commit).
+
+### Kunci node
+
+Node dan pusat saling mengenali lewat kunci bersama di variabel lingkungan `KUNCI_NODE`. Tanpa variabel ini
+dipakai kunci pengembangan (muncul peringatan). Untuk pemakaian sungguhan, set nilai acak yang sama di pusat
+dan semua node, misalnya `KUNCI_NODE=$(openssl rand -hex 32)`.
+
+### Akun demo
+
+Semua akun demo memakai PIN `123456`. Ganti sebelum dipakai sungguhan.
+
+| Akun | Peran |
+|---|---|
+| `kader.a`, `kader.b`, `kader.c` | Kader warga per kecamatan |
+| `agen.a`, `agen.b`, `agen.c` | Agen distribusi per kecamatan |
+| `toko.a`, `toko.b`, `toko.c` | Toko kampung per kecamatan |
+| `keuangan`, `logistik`, `manajemen`, `admin` | Staf koperasi (seluruh kecamatan) |
+
+Data demo berisi 120 warga per kecamatan (organisasi sesungguhnya 2.400 warga) dan 60 hari riwayat transaksi,
+pengiriman, pembayaran, hitung fisik, dan biaya operasional. Angkanya dibuat mendekati hasil evaluasi di laporan
+(penggunaan sekitar 66%, biaya per transaksi sekitar 108% baseline).
