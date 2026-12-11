@@ -18,6 +18,8 @@ export async function masuk(id: string, pin: string): Promise<Sesi> {
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.galat ?? "Gagal masuk");
+  // Self-heal: a cursor without any stored events (left by an interrupted logout) would skip the whole download.
+  if ((await db.peristiwa.count()) === 0) await db.meta.delete("cursor");
   await tulisMeta("sesi", body);
   return body as Sesi;
 }
