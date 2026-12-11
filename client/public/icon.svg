@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- App icon: highland mountains with a supply parcel, on the primary forest green -->
+  <rect width="512" height="512" rx="96" fill="#1F5E3B"/>
+  <path d="M40 400 L190 170 L260 270 L330 190 L472 400 Z" fill="#FAF8F5" opacity="0.92"/>
+  <path d="M190 170 L225 224 L205 214 L190 232 L172 210 L158 220 Z" fill="#1F5E3B" opacity="0.35"/>
+  <rect x="196" y="300" width="120" height="104" rx="10" fill="#C2410C"/>
+  <path d="M196 336 H316 M256 300 V404" stroke="#FAF8F5" stroke-width="12"/>
+</svg>

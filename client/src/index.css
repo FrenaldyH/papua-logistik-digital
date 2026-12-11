@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* Design tokens. Every text/background pair here was checked for WCAG 2.2 AA contrast (>= 4.5:1). */
+@theme {
+  --color-latar: #faf8f5; /* page background, warm neutral */
+  --color-kartu: #ffffff; /* surfaces */
+  --color-garis: #e5e0d8; /* borders */
+  --color-teks: #1f1b16; /* body text, 16.15:1 on latar */
+  --color-redup: #5c554c; /* secondary text, 7.35:1 on white */
+  --color-utama: #1f5e3b; /* primary forest green, white text 7.71:1 */
+  --color-utama-gelap: #16472c;
+  --color-aksen: #c2410c; /* dark terracotta accent, white text 5.18:1 */
+  --color-fokus: #b45309; /* focus ring, 5.02:1 on white */
+
+  /* Status tags: tinted background + dark text (GOV.UK tag style). Always paired with an icon and a label. */
+  --color-sukses: #1e6b3a;
+  --color-sukses-latar: #e6f4ea;
+  --color-waspada: #7a4a00;
+  --color-waspada-latar: #fff1d6;
+  --color-bahaya: #9b1c1c;
+  --color-bahaya-latar: #fde8e8;
+  --color-info: #1d4f91;
+  --color-info-latar: #e5eefa;
+
+  --font-sans: "Inter", "Noto Sans", "Segoe UI", Roboto, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-size: 112.5%; /* 18px base for field use (N3) */
+  }
+  body {
+    @apply bg-latar text-teks antialiased;
+  }
+  /* Thick, high-contrast keyboard focus (GOV.UK pattern, WCAG 2.4.11). */
+  :focus-visible {
+    outline: 3px solid var(--color-fokus);
+    outline-offset: 2px;
+  }
+}
