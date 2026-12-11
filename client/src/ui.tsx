@@ -83,6 +83,59 @@ export function Isian({ id, label, petunjuk, galat, className, ...p }:
   );
 }
 
+/** Radio group with a fieldset legend (GOV.UK radios): large targets, one question. */
+export function Pilihan<T extends string>({ id, legend, petunjuk, opsi, nilai, onChange, galat }: {
+  id: string; legend: string; petunjuk?: string; opsi: { nilai: T; label: string; ket?: string }[];
+  nilai: T | undefined; onChange: (v: T) => void; galat?: string;
+}) {
+  return (
+    <fieldset className={cx("mb-5", galat && "border-l-4 border-bahaya pl-4")} aria-describedby={galat ? `${id}-galat` : undefined}>
+      <legend className="mb-1 text-lg font-semibold">{legend}</legend>
+      {petunjuk && <p className="mb-2 text-redup">{petunjuk}</p>}
+      {galat && <p id={`${id}-galat`} className="font-semibold text-bahaya"><span className="sr-only">Galat: </span>{galat}</p>}
+      <div className="space-y-2">
+        {opsi.map((o, i) => (
+          <label key={o.nilai} className={cx("flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border-2 bg-kartu px-3 py-2",
+            nilai === o.nilai ? "border-utama" : "border-garis")}>
+            <input type="radio" id={i === 0 ? id : undefined} name={id} value={o.nilai} checked={nilai === o.nilai}
+              onChange={() => onChange(o.nilai)} className="size-6 accent-utama" />
+            <span><span className="block text-lg">{o.label}</span>{o.ket && <span className="text-redup">{o.ket}</span>}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Check your answers" list (GOV.UK summary list) with a change link per row. */
+export function DaftarPeriksa({ baris }: { baris: { label: string; nilai: ReactNode; ubah?: () => void }[] }) {
+  return (
+    <dl className="mb-6 divide-y divide-garis rounded-lg border border-garis bg-kartu">
+      {baris.map((b) => (
+        <div key={b.label} className="flex items-start gap-3 p-3">
+          <div className="flex-1">
+            <dt className="font-semibold">{b.label}</dt>
+            <dd className="text-lg">{b.nilai}</dd>
+          </div>
+          {b.ubah && <button type="button" onClick={b.ubah} className="min-h-12 px-2 font-semibold text-utama underline">
+            Ubah<span className="sr-only"> {b.label.toLowerCase()}</span></button>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Confirmation panel shown after a successful save (GOV.UK panel). */
+export function PanelSelesai({ judul, children }: { judul: string; children?: ReactNode }) {
+  return (
+    <div role="status" className="mb-6 rounded-xl bg-sukses p-5 text-center text-white">
+      <CircleCheck aria-hidden size={40} className="mx-auto mb-2" />
+      <h2 className="text-2xl font-bold">{judul}</h2>
+      {children && <div className="mt-2 text-lg">{children}</div>}
+    </div>
+  );
+}
+
 /** Large icon + label tile for the home menu. */
 export function Petak({ ikon: Ikon, label, keterangan, onClick }: { ikon: LucideIcon; label: string; keterangan?: string; onClick: () => void }) {
   return (
@@ -98,7 +151,7 @@ export function Petak({ ikon: Ikon, label, keterangan, onClick }: { ikon: Lucide
 /** Top bar with an optional back button. */
 export function BilahAtas({ judul, kembali, kanan }: { judul: string; kembali?: () => void; kanan?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-10 flex min-h-14 items-center gap-2 bg-utama px-2 text-white">
+    <header className="sticky top-0 z-10 flex min-h-14 items-center gap-2 bg-utama px-2 text-white print:hidden">
       {kembali && (
         <button onClick={kembali} aria-label="Kembali" className="grid size-12 place-items-center rounded-lg hover:bg-utama-gelap">
           <ArrowLeft aria-hidden />

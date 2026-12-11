@@ -30,6 +30,11 @@ export function rupiah(n: number): string {
   return "Rp" + Math.round(n).toLocaleString("id-ID");
 }
 
+/** Short human-readable code of a transaction, printed under its receipt QR (e.g. "T-9F2A71C0"). */
+export function kodeTransaksi(id: string): string {
+  return "T-" + id.replace(/[^0-9a-zA-Z]/g, "").slice(-8).toUpperCase();
+}
+
 /** Calendar date (YYYY-MM-DD) of an ISO time in WIT. */
 export function tanggalWIT(iso: string): string {
   return new Date(Date.parse(iso) + WIT_MS).toISOString().slice(0, 10);
