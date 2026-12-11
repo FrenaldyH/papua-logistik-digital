@@ -1,18 +1,55 @@
-// Temporary shell for batch 1: proves the build, theme tokens and shared formulas work in the browser.
-// Replaced by the router, login and home screen in batch 3.
-import { rincianTarif, rupiah } from "../../shared/rumus.ts";
+// Top-level screen choice: login, field app (kader/agen/toko) or management dashboard (staff roles).
+import { useState } from "react";
+import { Construction } from "lucide-react";
+import type { Sesi } from "../../shared/types.ts";
+import { useSesi, keluar } from "./lib/sesi.ts";
+import { pindah, useRute } from "./lib/rute.ts";
+import Login from "./Login.tsx";
+import Beranda, { MENU, MENU_PERAN } from "./lapangan/Beranda.tsx";
+import { BadgeKoneksi, BilahAtas, RingkasanGalat, Tag, Tombol } from "./ui.tsx";
 
-const contoh = rincianTarif({
-  barangId: "beras", hargaDasar: 14000, ongkosAngkut: 6000, komisiAgen: 1000, marginKoperasi: 500, diubahPada: "",
-});
-
-/** Placeholder home page. */
-export default function App() {
+/** Placeholder for screens built in later batches. */
+function BelumTersedia({ judul }: { judul: string }) {
   return (
-    <main className="mx-auto max-w-xl p-6">
-      <h1 className="text-3xl font-bold text-utama">PapuaLogistik Digital</h1>
-      <p className="mt-2 text-redup">Fondasi aplikasi siap. Contoh rincian tarif beras per kg:</p>
-      <p className="mt-4 rounded-lg border border-garis bg-kartu p-4 text-xl font-semibold">{rupiah(contoh.perSatuan)}</p>
-    </main>
+    <>
+      <BilahAtas judul={judul} kembali={() => pindah("/")} />
+      <main className="mx-auto max-w-md p-4">
+        <Tag nada="info" ikon={Construction}>Belum tersedia</Tag>
+        <p className="mt-3 text-lg">Layar ini sedang dibuat.</p>
+      </main>
+    </>
   );
+}
+
+/** Field app router. */
+function AppLapangan({ sesi }: { sesi: Sesi }) {
+  const rute = useRute();
+  const menu = (MENU_PERAN[sesi.pengguna.peran] ?? []).map((k) => MENU[k]).find((m) => m.rute === rute);
+  if (menu) return <BelumTersedia judul={menu.label} />;
+  return <Beranda sesi={sesi} />;
+}
+
+/** Temporary page for staff roles until the dashboard is built. */
+function Dashboard({ sesi }: { sesi: Sesi }) {
+  const [galat, setGalat] = useState<string | null>(null);
+  return (
+    <>
+      <BilahAtas judul="Dashboard PapuaLogistik" />
+      <main className="mx-auto max-w-3xl p-6">
+        <RingkasanGalat galat={galat ? [{ pesan: galat }] : []} />
+        <p className="text-2xl font-bold">Halo, {sesi.pengguna.nama}</p>
+        <div className="my-4"><BadgeKoneksi /></div>
+        <p className="mb-6 text-lg">Dashboard indikator MOV (M1–M5) sedang dibuat.</p>
+        <Tombol varian="kedua" onClick={() => keluar().catch((e: Error) => setGalat(e.message))}>Keluar</Tombol>
+      </main>
+    </>
+  );
+}
+
+/** Root component. */
+export default function App() {
+  const sesi = useSesi();
+  if (sesi === undefined) return null; // first IndexedDB read, a few milliseconds
+  if (sesi === null) return <Login />;
+  return MENU_PERAN[sesi.pengguna.peran] ? <AppLapangan sesi={sesi} /> : <Dashboard sesi={sesi} />;
 }
