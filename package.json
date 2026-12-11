@@ -12,7 +12,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "seed": "node server/seed.ts",
+    "seed:reset": "node server/seed.ts --reset",
+    "pusat": "node server/main.ts --peran pusat",
+    "node:a": "node server/main.ts --peran node --kecamatan A",
+    "node:b": "node server/main.ts --peran node --kecamatan B",
+    "node:c": "node server/main.ts --peran node --kecamatan C"
   },
   "dependencies": {
     "dexie": "^4.4.7",
