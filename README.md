@@ -31,6 +31,7 @@ HP kader/agen (PWA, IndexedDB)  ──sinkron saat ada sinyal──►  Node kec
 | Perintah | Fungsi |
 |---|---|
 | `npm install` | Pasang dependensi |
+| `npm run dev` | Mode pengembangan: pusat (:4000) + node Kecamatan A (:4001) + Vite (:5173), buka http://localhost:5173 |
 | `npm test` | Jalankan uji rumus |
 | `npm run typecheck` | Cek tipe TypeScript |
 | `npm run build` | Build PWA ke `dist/` |
