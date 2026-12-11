@@ -6,6 +6,8 @@ import { useSesi, keluar } from "./lib/sesi.ts";
 import { pindah, useRute } from "./lib/rute.ts";
 import Login from "./Login.tsx";
 import Beranda, { MENU, MENU_PERAN } from "./lapangan/Beranda.tsx";
+import RegistrasiWarga from "./lapangan/RegistrasiWarga.tsx";
+import Transaksi from "./lapangan/Transaksi.tsx";
 import { BadgeKoneksi, BilahAtas, RingkasanGalat, Tag, Tombol } from "./ui.tsx";
 
 /** Placeholder for screens built in later batches. */
@@ -21,10 +23,14 @@ function BelumTersedia({ judul }: { judul: string }) {
   );
 }
 
-/** Field app router. */
+/** Field app router. A screen opens only if the role's menu contains it. */
 function AppLapangan({ sesi }: { sesi: Sesi }) {
   const rute = useRute();
-  const menu = (MENU_PERAN[sesi.pengguna.peran] ?? []).map((k) => MENU[k]).find((m) => m.rute === rute);
+  const boleh = MENU_PERAN[sesi.pengguna.peran] ?? [];
+  const [, bagian, param] = rute.split("/"); // "/transaksi/<wargaId>" -> ["", "transaksi", "<wargaId>"]
+  if (bagian === "warga" && boleh.includes("warga")) return <RegistrasiWarga sesi={sesi} />;
+  if (bagian === "transaksi" && boleh.includes("transaksi")) return <Transaksi key={param ?? ""} sesi={sesi} wargaIdAwal={param} />;
+  const menu = boleh.map((k) => MENU[k]).find((m) => m.rute === rute);
   if (menu) return <BelumTersedia judul={menu.label} />;
   return <Beranda sesi={sesi} />;
 }
