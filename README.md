@@ -60,9 +60,25 @@ Kode fitur mengikuti Tabel 6.1 pada laporan. Cakupannya prioritas *Must* dan *Sh
 | F5 Ketepatan dan mutu kiriman | Pengiriman, Terima Barang; Dashboard → Pengiriman | agen, toko; logistik |
 | F6 Ketertelusuran QR | Kartu anggota, struk transaksi, label pengiriman | kader, agen, toko |
 | F7 Dashboard M1–M5 | Dashboard → Ringkasan | staf koperasi |
+| N6 Jejak audit dan pembatalan | Riwayat; Dashboard → Riwayat | semua (manajemen hanya melihat) |
 | F9 Sinkronisasi | Badge di setiap beranda, layar Sinkron; Dashboard → Node | semua |
 
 Dashboard juga punya halaman Input data (hitung fisik untuk M1, biaya bulanan untuk M5) dan Pengguna (khusus admin).
+
+### Membatalkan catatan yang salah
+
+Catatan tidak bisa diedit. Yang salah dibatalkan lewat Riwayat dengan memilih alasannya, lalu dicatat ulang.
+Catatan yang dibatalkan tetap terlihat, tetapi tidak dihitung di indikator mana pun.
+
+| Siapa | Boleh membatalkan |
+|---|---|
+| Kader, agen, toko | Catatannya sendiri, paling lama 24 jam setelah dicatat |
+| Keuangan | Transaksi, pembayaran, biaya operasional |
+| Logistik | Pengiriman, penerimaan, hitung fisik |
+| Admin | Semua jenis di atas |
+
+Transaksi yang sudah dibayar dan pengiriman yang sudah diterima baru bisa dibatalkan setelah pembayaran atau
+penerimaannya dibatalkan. Aturan ini diperiksa di layar dan sekali lagi di server.
 
 ## Cara kerja
 
@@ -119,7 +135,7 @@ Sebelum dipakai sungguhan:
 
 ## Batasan
 
-- Belum ada layar untuk membatalkan catatan yang salah atau menambah jenis barang. Model datanya sudah mendukung keduanya.
+- Belum ada layar untuk menambah jenis barang atau toko; keduanya diisi lewat `server/seed.ts`.
 - Baseline M5 sebesar Rp15.000 per transaksi adalah asumsi sampai studi baseline selesai.
 - Pemindaian QR memakai kamera hanya di browser yang mendukung `BarcodeDetector`, seperti Chrome Android.
   Di browser lain, kode diketik manual.
