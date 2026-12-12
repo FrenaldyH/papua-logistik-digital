@@ -8,7 +8,7 @@ import { kodeTransaksi, rupiah } from "../../../shared/rumus.ts";
 import { catat } from "../lib/catat.ts";
 import { useKeadaan } from "../lib/keadaan.ts";
 import { PindaiQR } from "../lib/qr.tsx";
-import { pindah } from "../lib/rute.ts";
+import { pindah, useMulaiDariAtas } from "../lib/rute.ts";
 import { BilahAtas, DaftarPeriksa, PanelSelesai, RingkasanGalat, Tag, Tombol } from "../ui.tsx";
 
 const HARI_MS = 86_400_000;
@@ -31,6 +31,7 @@ export default function Pembayaran({ sesi }: { sesi: Sesi }) {
   const { kecamatan: kec, id: saya, peran } = sesi.pengguna;
   const [dipilih, setDipilih] = useState<PeristiwaDari<"transaksi">>();
   const [selesai, setSelesai] = useState(false);
+  useMulaiDariAtas(selesai || dipilih);
   const [pindai, setPindai] = useState(false);
   const [galat, setGalat] = useState<{ pesan: string }[]>([]);
 

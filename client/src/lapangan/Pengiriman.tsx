@@ -7,7 +7,7 @@ import { pertamaPer, rupiah, tanggalWIT } from "../../../shared/rumus.ts";
 import { catat } from "../lib/catat.ts";
 import { useKeadaan } from "../lib/keadaan.ts";
 import { KodeQR } from "../lib/qr.tsx";
-import { pindah } from "../lib/rute.ts";
+import { pindah, useMulaiDariAtas } from "../lib/rute.ts";
 import { BilahAtas, DaftarPeriksa, PanelSelesai, Pilihan, RingkasanGalat, Tag, Tombol, type Nada } from "../ui.tsx";
 import { IkonBarang } from "./barang.tsx";
 
@@ -40,6 +40,7 @@ export default function Pengiriman({ sesi }: { sesi: Sesi }) {
   const [jadwal, setJadwal] = useState(() => tanggalWIT(new Date(Date.now() + 3 * HARI_MS).toISOString()));
   const [galat, setGalat] = useState<{ id?: string; pesan: string }[]>([]);
   const [label, setLabel] = useState<{ p: Kirim; baru: boolean }>();
+  useMulaiDariAtas(langkah);
 
   const toko = useMemo(() => [...k.toko.values()].filter((t) => t.kecamatan === kec), [k.toko, kec]);
   const katalog = useMemo(() => [...k.barang.values()].filter((b) => k.tarif.has(b.id)).sort((a, b) => a.nama.localeCompare(b.nama)), [k.barang, k.tarif]);

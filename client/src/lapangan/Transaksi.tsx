@@ -7,7 +7,7 @@ import { barisTransaksi, kodeTransaksi, rupiah } from "../../../shared/rumus.ts"
 import { catat } from "../lib/catat.ts";
 import { useKeadaan } from "../lib/keadaan.ts";
 import { KodeQR, PindaiQR } from "../lib/qr.tsx";
-import { pindah } from "../lib/rute.ts";
+import { pindah, useMulaiDariAtas } from "../lib/rute.ts";
 import { BilahAtas, DaftarPeriksa, PanelSelesai, Pilihan, RingkasanGalat, Tag, Tombol } from "../ui.tsx";
 import { IkonBarang } from "./barang.tsx";
 
@@ -33,6 +33,7 @@ export default function Transaksi({ sesi, wargaIdAwal }: { sesi: Sesi; wargaIdAw
   const [mandiri, setMandiri] = useState<"ya" | "tidak">();
   const [galat, setGalat] = useState<{ id?: string; pesan: string }[]>([]);
   const [tersimpan, setTersimpan] = useState<Peristiwa>();
+  useMulaiDariAtas(langkah);
 
   // Local data loads asynchronously: once the pre-selected resident appears, skip step 1.
   useEffect(() => {

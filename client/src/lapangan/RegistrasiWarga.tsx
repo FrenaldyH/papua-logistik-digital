@@ -6,7 +6,7 @@ import type { Sesi, Warga } from "../../../shared/types.ts";
 import { catat } from "../lib/catat.ts";
 import { useKeadaan } from "../lib/keadaan.ts";
 import { KodeQR } from "../lib/qr.tsx";
-import { pindah } from "../lib/rute.ts";
+import { pindah, useMulaiDariAtas } from "../lib/rute.ts";
 import { BilahAtas, DaftarPeriksa, Isian, PanelSelesai, Pilihan, RingkasanGalat, Tombol } from "../ui.tsx";
 
 type Langkah = "nama" | "kampung" | "hp" | "periksa" | "selesai";
@@ -26,6 +26,7 @@ export default function RegistrasiWarga({ sesi }: { sesi: Sesi }) {
   const [hp, setHp] = useState("");
   const [galat, setGalat] = useState<{ id?: string; pesan: string }[]>([]);
   const [tersimpan, setTersimpan] = useState<Warga>();
+  useMulaiDariAtas(langkah);
 
   // Villages already known in this district, so most registrations are a single tap.
   const daftarKampung = useMemo(() => [...new Set([...k.warga.values()].filter((w) => w.kecamatan === kec).map((w) => w.kampung))].sort(), [k.warga, kec]);

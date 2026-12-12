@@ -7,7 +7,7 @@ import { pertamaPer } from "../../../shared/rumus.ts";
 import { catat } from "../lib/catat.ts";
 import { useKeadaan } from "../lib/keadaan.ts";
 import { PindaiQR } from "../lib/qr.tsx";
-import { pindah } from "../lib/rute.ts";
+import { pindah, useMulaiDariAtas } from "../lib/rute.ts";
 import { BilahAtas, DaftarPeriksa, PanelSelesai, Pilihan, RingkasanGalat, Tag, Tombol, cx } from "../ui.tsx";
 import { hariIniWIT, statusKirim } from "./Pengiriman.tsx";
 
@@ -23,6 +23,7 @@ export default function Terima({ sesi }: { sesi: Sesi }) {
   const [catatan, setCatatan] = useState("");
   const [galat, setGalat] = useState<{ id?: string; pesan: string }[]>([]);
   const [tersimpan, setTersimpan] = useState<PeristiwaDari<"penerimaan">>();
+  useMulaiDariAtas(tersimpan ?? dipilih);
 
   const diterima = useMemo(() => pertamaPer(k.penerimaan, (r) => r.data.pengirimanId), [k.penerimaan]);
   // Shipments of this district still waiting, earliest due date first.
