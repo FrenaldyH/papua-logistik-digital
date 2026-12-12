@@ -135,13 +135,13 @@ export default function Transaksi({ sesi, wargaIdAwal }: { sesi: Sesi; wargaIdAw
                 const n = jumlah[b.id] ?? 0;
                 const t = k.tarif.get(b.id)!;
                 return (
-                  <li key={b.id} className={`flex items-center gap-3 rounded-xl border-2 bg-kartu p-2 ${n ? "border-utama" : "border-garis"}`}>
+                  <li key={b.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border-2 bg-kartu p-2 ${n ? "border-utama" : "border-garis"}`}>
                     <IkonBarang ikon={b.ikon} />
                     <span className="flex-1">
                       <span className="block text-lg font-semibold leading-tight">{b.nama}</span>
                       <span className="text-redup">{rupiah(barisTransaksi(b.id, 1, t).tarif.perSatuan)} / {b.satuan}</span>
                     </span>
-                    <span className="flex items-center gap-1">
+                    <span className="ml-auto flex items-center gap-1">{/* wraps below the name on narrow phones */}
                       <button onClick={() => ubahJumlah(b.id, -1)} disabled={!n} aria-label={`Kurangi ${b.nama}`}
                         className="grid size-12 place-items-center rounded-lg border-2 border-garis disabled:opacity-40"><Minus aria-hidden /></button>
                       <output aria-label={`Jumlah ${b.nama}`} className="w-9 text-center text-xl font-bold">{n}</output>
