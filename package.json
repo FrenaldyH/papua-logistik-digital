@@ -1,6 +1,6 @@
 {
   "name": "papua-logistik-digital",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Offline-first distribution app for PapuaLogistik: field PWA for kader/agen and management dashboard (MOV M1-M5).",
   "type": "module",
@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "demo": "vite build && node scripts/dev.ts --demo",
     "dev": "node scripts/dev.ts",
     "dev:client": "vite",
     "build": "vite build",
@@ -16,6 +17,7 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "seed": "node server/seed.ts",
     "seed:reset": "node server/seed.ts --reset",
+    "seed:dasar": "node server/seed.ts --dasar",
     "pusat": "node server/main.ts --peran pusat",
     "node:a": "node server/main.ts --peran node --kecamatan A",
     "node:b": "node server/main.ts --peran node --kecamatan B",

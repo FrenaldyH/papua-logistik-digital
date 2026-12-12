@@ -1,7 +1,10 @@
 // Fictional demo data for the three pilot districts, written into the central database.
-// Deterministic (seeded PRNG) so dashboard numbers are reproducible. Rates are tuned to resemble the
+// Seeded PRNG, but dates are relative to now, so dashboard numbers shift a little between runs. Rates are tuned to resemble the
 // report's six-month evaluation: M2 reached, M1/M3/M4 improved, M5 slightly above baseline (~108%).
-// Usage: node server/seed.ts [--reset]   (--reset wipes server/data/*.sqlite, including district nodes)
+// Usage: node server/seed.ts [--reset] [--dasar]
+//   --reset  wipes server/data/*.sqlite first, including district nodes
+//   --dasar  real use: only an admin account (random PIN, printed once), catalogue, tariffs and shops
+import { randomInt } from "node:crypto";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { existsSync, readdirSync, rmSync } from "node:fs";
@@ -160,7 +163,7 @@ export function buatPeristiwaDemo(sekarang = Date.now()): Peristiwa[] {
 
 // ---------- CLI ----------
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { reset: { type: "boolean", default: false } } });
+  const { values } = parseArgs({ options: { reset: { type: "boolean", default: false }, dasar: { type: "boolean", default: false } } });
   const dataDir = fileURLToPath(new URL("./data", import.meta.url));
   if (values.reset && existsSync(dataDir)) {
     // District nodes hold cursors into the central log, so they must be reset together with it.
@@ -174,8 +177,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(`Database pusat sudah berisi ${ada} peristiwa. Jalankan dengan --reset untuk mengulang data demo.`);
     process.exit(1);
   }
-  for (const a of akunDemo()) simpanPengguna(db, { ...a, pinHash: hashPin(PIN_DEMO) });
-  const log = buatPeristiwaDemo();
+  const akun = akunDemo().filter((a) => !values.dasar || a.peran === "admin");
+  const pin = values.dasar ? String(randomInt(1_000_000)).padStart(6, "0") : PIN_DEMO;
+  for (const a of akun) simpanPengguna(db, { ...a, pinHash: hashPin(pin) });
+  const log = buatPeristiwaDemo().filter((e) => !values.dasar || ["barang", "tarif", "toko"].includes(e.jenis));
   simpan(db, log, "lokal");
-  console.log(`Seed selesai: ${akunDemo().length} akun (PIN ${PIN_DEMO}), ${log.length} peristiwa.`);
+  console.log(`Seed selesai: ${akun.length} akun${values.dasar ? ` (${akun[0].id})` : ""}, PIN ${pin}, ${log.length} peristiwa.`);
 }
