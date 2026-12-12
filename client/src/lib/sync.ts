@@ -2,7 +2,7 @@
 // after each new record, and on demand. Never loses data: pending events stay until the node accepts them.
 import { useSyncExternalStore } from "react";
 import type { BalasanSinkron } from "../../../shared/types.ts";
-import { DITOLAK, TERKIRIM, TERTUNDA, bacaMeta, db, tulisMeta } from "./db.ts";
+import { DITOLAK, TERKIRIM, TERTUNDA, bacaMeta, db, idPerangkat, tulisMeta } from "./db.ts";
 import { bacaSesi, sesiBerakhir } from "./sesi.ts";
 
 const HALAMAN = 500;
@@ -37,18 +37,23 @@ export async function sinkron(): Promise<void> {
     for (;;) {
       const keluar = await db.peristiwa.where("status").equals(TERTUNDA).limit(HALAMAN).toArray();
       const cursor = (await bacaMeta<number>("cursor")) ?? 0;
+      const server = await bacaMeta<string>("server");
+      const perangkat = await idPerangkat();
       const res = await fetch("/api/sync", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${sesi.token}` },
-        body: JSON.stringify({ cursor, peristiwa: keluar.map((b) => b.e) }),
+        body: JSON.stringify({ cursor, server, peristiwa: keluar.map((b) => b.e) }),
         signal: AbortSignal.timeout(30_000),
       });
       if (res.status === 401) {
         await sesiBerakhir();
         throw new Error("Sesi berakhir, silakan masuk lagi. Catatan yang belum terkirim tetap aman.");
       }
-      if (!res.ok) throw new Error(`Node menolak sinkron (HTTP ${res.status})`);
+      if (!res.ok) throw new Error(`Server menolak sinkron (HTTP ${res.status})`);
       const b = (await res.json()) as BalasanSinkron;
+
+      // The server was replaced (R8): it may lack what this phone sent to the old one, so queue our records again.
+      const serverBaru = server !== undefined && server !== b.server;
 
       const sesiMasihSama = await db.transaction("rw", db.peristiwa, db.meta, async () => {
         // The user may have logged out while this request was in flight: never write their data back.
@@ -56,17 +61,25 @@ export async function sinkron(): Promise<void> {
         // Server copies carry diterimaPada; they replace local ones with the same id.
         await db.peristiwa.bulkPut(b.peristiwa.map((e) => ({ id: e.id, jenis: e.jenis, status: TERKIRIM, e })));
         await db.peristiwa.where("id").anyOf(b.diterima).modify({ status: TERKIRIM });
+        if (serverBaru) {
+          await db.peristiwa.where("status").equals(TERKIRIM)
+            .filter((x) => x.e.perangkatId === perangkat && x.e.petugasId === sesi.pengguna.id && !b.diterima.includes(x.id))
+            .modify({ status: TERTUNDA });
+        }
         for (const d of b.ditolak) await db.peristiwa.update(d.id, { status: DITOLAK, alasan: d.alasan });
         await tulisMeta("cursor", b.cursor);
+        await tulisMeta("server", b.server);
+        // Tells the dashboard the last page has arrived. Written only on change: every write re-reads all rows.
+        if ((await bacaMeta<boolean>("unduhLagi")) !== b.lagi) await tulisMeta("unduhLagi", b.lagi);
         await tulisMeta("terakhirSinkron", new Date().toISOString());
         return true;
       });
-      if (!sesiMasihSama || (!b.lagi && keluar.length < HALAMAN)) break;
+      if (!sesiMasihSama || (!serverBaru && !b.lagi && keluar.length < HALAMAN)) break;
     }
     ubah({ galat: null });
   } catch (err) {
     const pesan = err instanceof TypeError || (err as Error).name === "TimeoutError"
-      ? "Node kecamatan tidak terjangkau. Data tetap tersimpan di HP." : (err as Error).message;
+      ? "Server tidak terjangkau. Data tetap tersimpan di perangkat ini." : (err as Error).message;
     ubah({ galat: pesan });
   } finally {
     ubah({ sedang: false });
