@@ -9,6 +9,9 @@ export const KECAMATAN: readonly Kecamatan[] = ["A", "B", "C"];
 
 /** User roles (report Table 4.1 / 4.3). */
 export type Peran = "kader" | "agen" | "toko" | "keuangan" | "logistik" | "manajemen" | "admin";
+export const PERAN: readonly Peran[] = ["kader", "agen", "toko", "keuangan", "logistik", "manajemen", "admin"];
+/** Field roles belong to one district and use the mobile app; the others are organisation-wide staff. */
+export const PERAN_LAPANGAN: readonly Peran[] = ["kader", "agen", "toko"];
 
 /** Payment flows (report G6): keluar = koperasi -> agen/toko (M2a), masuk = warga/toko -> koperasi (M2b). */
 export type Alur = "keluar" | "masuk";
@@ -120,10 +123,12 @@ export const JENIS_MASTER: readonly Jenis[] = ["warga", "barang", "tarif", "toko
 
 export interface PermintaanSinkron {
   cursor: number; // highest server seq the caller already has
+  server?: string; // id of the database that cursor belongs to; a replaced server (R8) ignores foreign cursors
   peristiwa: Peristiwa[]; // events the caller has not uploaded yet
 }
 
 export interface BalasanSinkron {
+  server: string; // id of this server's database
   cursor: number; // new highest seq
   peristiwa: Peristiwa[]; // events with seq > request cursor (one page)
   lagi: boolean; // more pages remain: call again with the new cursor
@@ -139,6 +144,24 @@ export interface PenggunaNode {
   kecamatan: Kecamatan | null;
   pinHash: string;
   aktif: boolean;
+}
+
+/** User as shown to the admin: never includes the PIN hash. */
+export type PenggunaAdmin = Omit<PenggunaNode, "pinHash">;
+
+/** Admin request to create (`baru`) or change a user. `pin` is only sent when it is set or reset. */
+export interface PermintaanPengguna extends PenggunaAdmin {
+  baru: boolean;
+  pin?: string;
+}
+
+/** GET /api/status. Central reports its nodes; a node reports its own district. */
+export interface StatusServer {
+  peran: "pusat" | "node";
+  kecamatan: Kecamatan | null;
+  jumlahPeristiwa: number;
+  jumlahAgen: Partial<Record<Kecamatan, number>>; // active agents per district (indicator P2)
+  node?: Record<Kecamatan, string | null>; // central only: last contact per node
 }
 
 /** Node -> central sync (ADR-6, second tier). Authenticated with the shared node key. */

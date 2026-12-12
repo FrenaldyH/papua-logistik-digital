@@ -1,7 +1,7 @@
 // Two-tier periodic sync (ADR-6): device -> district node -> central. Events are immutable and keyed by
 // a global id, so merging is "insert if not present": uploading twice or out of order is harmless.
 import type { Db } from "./db.ts";
-import { bacaMeta, simpanPengguna, transaksiDb, tulisMeta } from "./db.ts";
+import { bacaMeta, nonaktifkanSelain, simpanPengguna, transaksiDb, tulisMeta } from "./db.ts";
 import type { BalasanNode, Kecamatan, Peristiwa, PermintaanNode } from "../shared/types.ts";
 
 export const HALAMAN = 500; // events per sync page, small enough for a weak connection
@@ -69,6 +69,7 @@ export async function sinkronHulu(db: Db, o: OpsiHulu): Promise<{ dikirim: numbe
     const body: PermintaanNode = {
       kecamatan: o.kecamatan,
       cursor: Number(bacaMeta(db, "cursorHulu") ?? 0),
+      server: bacaMeta(db, "idHulu"),
       peristiwa: lokal.map((r) => JSON.parse(r.json) as Peristiwa),
     };
     const res = await fetch(`${o.hulu}/api/node/sync`, {
@@ -80,9 +81,15 @@ export async function sinkronHulu(db: Db, o: OpsiHulu): Promise<{ dikirim: numbe
     if (!res.ok) throw new Error(`pusat menolak sinkron: HTTP ${res.status}`);
     const b = (await res.json()) as BalasanNode;
 
+    // Central was replaced: it may lack what we sent to the old one, so push every local event again.
+    const huluBaru = body.server !== undefined && body.server !== b.server;
     transaksiDb(db, () => {
       for (const p of b.pengguna) simpanPengguna(db, p);
-      if (lokal.length) tulisMeta(db, "kirimSampai", String(lokal[lokal.length - 1].seq));
+      // An empty list means a central without accounts (not seeded yet): never lock a whole district out for that.
+      if (b.pengguna.length) nonaktifkanSelain(db, b.pengguna.map((p) => p.id));
+      if (huluBaru) tulisMeta(db, "kirimSampai", "0");
+      else if (lokal.length) tulisMeta(db, "kirimSampai", String(lokal[lokal.length - 1].seq));
+      tulisMeta(db, "idHulu", b.server);
       tulisMeta(db, "cursorHulu", String(b.cursor));
       tulisMeta(db, "terakhirSinkronHulu", new Date().toISOString());
     });
@@ -90,6 +97,6 @@ export async function sinkronHulu(db: Db, o: OpsiHulu): Promise<{ dikirim: numbe
     dikirim += lokal.length;
     diterima += b.peristiwa.length;
     if (b.ditolak.length) console.warn(`[sync] pusat menolak ${b.ditolak.length} event:`, b.ditolak.slice(0, 3));
-    if (!b.lagi && lokal.length < HALAMAN) return { dikirim, diterima };
+    if (!huluBaru && !b.lagi && lokal.length < HALAMAN) return { dikirim, diterima };
   }
 }

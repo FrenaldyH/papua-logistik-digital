@@ -1,5 +1,6 @@
 // SQLite storage (built-in node:sqlite). One file per server: the central server or one district node.
 import { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Kecamatan, PenggunaNode, Peran } from "../shared/types.ts";
@@ -38,6 +39,8 @@ export function bukaDb(path: string): Db {
     );
     CREATE TABLE IF NOT EXISTS meta (kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL);
   `);
+  // Identifies this database. Cursors are only meaningful within it: a replaced or restored server starts over.
+  db.prepare("INSERT OR IGNORE INTO meta (kunci, nilai) VALUES ('idServer', ?)").run(randomUUID());
   return db;
 }
 
@@ -87,8 +90,15 @@ export function daftarPengguna(db: Db, kecamatan?: Kecamatan): PenggunaNode[] {
   return (rows as unknown as BarisPengguna[]).map(kePengguna);
 }
 
-/** Insert or update a user. */
+/** Deactivate users missing from central's list for this node (e.g. moved to another district). */
+export function nonaktifkanSelain(db: Db, ids: string[]): void {
+  db.prepare("UPDATE pengguna SET aktif = 0 WHERE id NOT IN (SELECT value FROM json_each(?))").run(JSON.stringify(ids));
+}
+
+/** Insert or update a user. A changed PIN ends that user's sessions here, on central and on every node alike. */
 export function simpanPengguna(db: Db, p: PenggunaNode): void {
+  db.prepare("DELETE FROM sesi WHERE pengguna_id = ? AND EXISTS (SELECT 1 FROM pengguna WHERE id = ? AND pin_hash <> ?)")
+    .run(p.id, p.id, p.pinHash);
   db.prepare(`INSERT INTO pengguna (id, nama, peran, kecamatan, pin_hash, aktif) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET nama = excluded.nama, peran = excluded.peran, kecamatan = excluded.kecamatan,
     pin_hash = excluded.pin_hash, aktif = excluded.aktif`)

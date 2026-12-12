@@ -18,6 +18,8 @@ const tarif = { barangId: "beras", hargaDasar: 14000, ongkosAngkut: 9000, komisi
 const dbPusat = bukaDb(":memory:");
 simpanPengguna(dbPusat, { id: "kader.a", nama: "Kader A", peran: "kader", kecamatan: "A", pinHash: hashPin("123456"), aktif: true });
 simpanPengguna(dbPusat, { id: "toko.a", nama: "Toko A", peran: "toko", kecamatan: "A", pinHash: hashPin("654321"), aktif: true });
+simpanPengguna(dbPusat, { id: "admin", nama: "Admin", peran: "admin", kecamatan: null, pinHash: hashPin("111111"), aktif: true });
+simpanPengguna(dbPusat, { id: "manajemen", nama: "Ketua", peran: "manajemen", kecamatan: null, pinHash: hashPin("222222"), aktif: true });
 simpan(dbPusat, [{ id: "tarif-1", jenis: "tarif", data: tarif, kecamatan: null, petugasId: "admin", perangkatId: "seed", dibuatPada: sekarang }], "lokal");
 
 /** Start a server on a random port and return its base URL. */
@@ -96,6 +98,67 @@ test("field staff may settle a resident's bill but not the cooperative's payment
   const { body } = await kirim(`${urlNode}/api/sync`, { cursor: 0, peristiwa: [masuk, keluar] }, sesi.token);
   assert.deepEqual((body as BalasanSinkron).diterima, ["ev-bayar-masuk"]);
   assert.deepEqual((body as BalasanSinkron).ditolak.map((d) => d.id), ["ev-bayar-keluar"]);
+});
+
+test("staff receive residents without name or phone (N5)", async () => {
+  const { body: sesi } = await kirim(`${urlPusat}/api/login`, { id: "manajemen", pin: "222222" });
+  const { body } = await kirim(`${urlPusat}/api/sync`, { cursor: 0, peristiwa: [] }, sesi.token);
+  const w = (body as BalasanSinkron).peristiwa.find((e) => e.id === "ev-warga")!.data as { id: string; nama: string };
+  assert.equal(w.id, "w1"); // KPIs join on this
+  assert.equal(w.nama, "A-0001");
+  assert.ok(!JSON.stringify(body).includes("Maria"));
+});
+
+test("user administration: admin only, PIN reset and district move reach the node", async () => {
+  const masuk = async (url: string, id: string, pin: string) => (await kirim(`${url}/api/login`, { id, pin }));
+  const { body: bukanAdmin } = await masuk(urlPusat, "manajemen", "222222");
+  const { body: admin } = await masuk(urlPusat, "admin", "111111");
+  const u = { id: "agen.a", nama: "Agen A", peran: "agen", kecamatan: "A", aktif: true };
+  const atur = (b: object, token = admin.token) => kirim(`${urlPusat}/api/pengguna`, b, token);
+
+  assert.equal((await atur({ ...u, baru: true, pin: "333333" }, bukanAdmin.token)).status, 403);
+  assert.equal((await atur({ ...u, baru: true })).status, 400, "a new user needs a PIN");
+  const dibuat = await atur({ ...u, baru: true, pin: "333333" });
+  assert.equal(dibuat.status, 200);
+  assert.ok(!JSON.stringify(dibuat.body).includes("pinHash"));
+  assert.equal((await atur({ ...u, baru: true, pin: "333333" })).status, 400, "never overwrites an existing id");
+  assert.equal((await atur({ id: "admin", nama: "Admin", peran: "admin", kecamatan: null, aktif: false, baru: false })).status, 400);
+
+  await node.sinkronSekarang();
+  const { body: sesiNode } = await masuk(urlNode, "agen.a", "333333");
+  const sinkron = async () => (await kirim(`${urlNode}/api/sync`, { cursor: 0, peristiwa: [] }, sesiNode.token)).status;
+  assert.equal(await sinkron(), 200);
+
+  // PIN reset: the open session on the node ends with the next node sync.
+  await atur({ ...u, baru: false, pin: "444444" });
+  await node.sinkronSekarang();
+  assert.equal(await sinkron(), 401);
+  assert.equal((await masuk(urlNode, "agen.a", "444444")).status, 200);
+
+  // Moved to district B: node A must stop accepting the account.
+  await atur({ ...u, kecamatan: "B", baru: false });
+  await node.sinkronSekarang();
+  assert.equal((await masuk(urlNode, "agen.a", "444444")).status, 401);
+  assert.equal((await masuk(urlNode, "kader.a", "123456")).status, 200, "other accounts unaffected");
+});
+
+test("a replaced server resends everything instead of trusting a cursor from the old one (R8)", async () => {
+  const { body: sesi } = await kirim(`${urlNode}/api/login`, { id: "kader.a", pin: "123456" });
+  const minta = async (b: object) => (await kirim(`${urlNode}/api/sync`, { peristiwa: [], ...b }, sesi.token)).body as BalasanSinkron;
+  const lama = await minta({ cursor: 99_999, server: "node-lama" });
+  assert.ok(lama.peristiwa.some((e) => e.id === "tarif-1"));
+  assert.equal((await minta({ cursor: lama.cursor, server: lama.server })).peristiwa.length, 0, "own cursor still honoured");
+  assert.equal((await minta({ cursor: lama.cursor })).peristiwa.length, 0, "older app versions send no server id and must not loop");
+
+  // Central replaced by an empty one: the node pushes its local records again and its accounts keep working.
+  const dbBaru = bukaDb(":memory:");
+  const urlBaru = await nyalakan(buatServer({ peran: "pusat", db: dbBaru, kunciNode: KUNCI }));
+  const nodePindah = buatServer({ peran: "node", db: dbNode, kunciNode: KUNCI, kecamatan: "A", hulu: urlBaru, intervalSinkronMs: 0 });
+  await nodePindah.sinkronSekarang();
+  const ids = semuaPeristiwa(dbBaru).map((e) => e.id);
+  assert.ok(ids.includes("ev-warga") && ids.includes("ev-trx"));
+  assert.equal((await kirim(`${urlNode}/api/login`, { id: "kader.a", pin: "123456" })).status, 200);
+  nodePindah.berhenti();
 });
 
 test("central rejects a node with the wrong key, and requests without a session", async () => {

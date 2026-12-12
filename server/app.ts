@@ -6,10 +6,12 @@ import { extname, join, normalize, sep } from "node:path";
 import type { Db } from "./db.ts";
 import { bacaMeta, daftarPengguna, tulisMeta } from "./db.ts";
 import { cocokKunci, login, penggunaDariToken, terkunci } from "./auth.ts";
+import { aturPengguna } from "./pengguna.ts";
 import { periksaBentuk, periksaIzin } from "./validasi.ts";
 import { ambilSejak, HALAMAN, simpan, sinkronHulu, tertunda } from "./sync.ts";
 import type {
   BalasanNode, BalasanSinkron, Jenis, Kecamatan, Peristiwa, PenggunaNode, PermintaanNode, PermintaanSinkron,
+  PenggunaAdmin, Peran, StatusServer,
 } from "../shared/types.ts";
 import { KECAMATAN } from "../shared/types.ts";
 
@@ -56,16 +58,28 @@ function json(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-/** Validate the cursor/events part shared by both sync requests. */
-function bacaPermintaan(body: unknown): PermintaanSinkron {
+/** Validate the cursor/events part shared by both sync requests. A cursor from another database restarts at 0. */
+function bacaPermintaan(body: unknown, idServer: string): PermintaanSinkron {
   const b = body as Partial<PermintaanSinkron>;
   if (!Number.isInteger(b?.cursor) || (b.cursor as number) < 0) throw new HttpError(400, "cursor tidak valid");
   if (!Array.isArray(b.peristiwa) || b.peristiwa.length > HALAMAN * 2) throw new HttpError(400, "daftar peristiwa tidak valid");
-  return b as PermintaanSinkron;
+  // No id = an app version from before this field, still cached on a phone. Restarting it would loop forever.
+  const milikSini = b.server === undefined || b.server === idServer;
+  return { ...(b as PermintaanSinkron), cursor: milikSini ? b.cursor as number : 0 };
 }
 
 // Data minimisation (N5): a village shop only needs shipments, not residents, transactions or payments.
 const TERSEMBUNYI_UNTUK_TOKO = new Set<Jenis>(["warga", "transaksi", "pelunasan", "hitungFisik", "biayaOperasional"]);
+
+// Staff only need aggregates (N5): residents reach their browsers as member numbers, without name or phone.
+const TANPA_IDENTITAS = new Set<Peran>(["keuangan", "logistik", "manajemen"]);
+
+/** Reduce events to what a role may see. Ids stay intact, so KPIs are unaffected. */
+function saringUntuk(peran: Peran, list: Peristiwa[]): Peristiwa[] {
+  if (peran === "toko") return list.filter((e) => !TERSEMBUNYI_UNTUK_TOKO.has(e.jenis));
+  if (!TANPA_IDENTITAS.has(peran)) return list;
+  return list.map((e) => (e.jenis === "warga" ? { ...e, data: { ...e.data, nama: e.data.nomor, hp: undefined } } : e));
+}
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
@@ -75,6 +89,7 @@ const MIME: Record<string, string> = {
 /** Create the server. Returns it unstarted plus a manual upward-sync trigger (node) and a stop function. */
 export function buatServer(o: OpsiServer): { server: Server; sinkronSekarang: () => Promise<unknown>; berhenti: () => void } {
   const { db } = o;
+  const idServer = bacaMeta(db, "idServer")!;
   const kecamatanServer = o.peran === "node" ? o.kecamatan! : null;
 
   // Upward sync with an in-flight guard so timer and manual trigger never overlap.
@@ -109,7 +124,7 @@ export function buatServer(o: OpsiServer): { server: Server; sinkronSekarang: ()
 
     if (req.method === "POST" && path === "/api/sync") {
       const p = wajibLogin(req);
-      const b = bacaPermintaan(await bacaJson(req));
+      const b = bacaPermintaan(await bacaJson(req), idServer);
       const ok: Peristiwa[] = [];
       const ditolak: BalasanSinkron["ditolak"] = [];
       for (const e of b.peristiwa) {
@@ -120,16 +135,15 @@ export function buatServer(o: OpsiServer): { server: Server; sinkronSekarang: ()
       const diterima = simpan(db, ok, "lokal");
       const lingkup = p.kecamatan ?? kecamatanServer ?? undefined;
       const hal = ambilSejak(db, b.cursor, lingkup);
-      const peristiwa = p.peran === "toko" ? hal.peristiwa.filter((e) => !TERSEMBUNYI_UNTUK_TOKO.has(e.jenis)) : hal.peristiwa;
       if (diterima.length && o.peran === "node") sinkronSekarang().catch(() => {}); // forward promptly when online
-      return json(res, 200, { ...hal, peristiwa, diterima, ditolak } satisfies BalasanSinkron);
+      return json(res, 200, { ...hal, server: idServer, peristiwa: saringUntuk(p.peran, hal.peristiwa), diterima, ditolak } satisfies BalasanSinkron);
     }
 
     if (req.method === "POST" && path === "/api/node/sync") {
       if (o.peran !== "pusat") throw new HttpError(404, "Bukan server pusat");
       if (!cocokKunci(req.headers["x-kunci-node"] as string | undefined, o.kunciNode)) throw new HttpError(403, "Kunci node salah");
       const raw = await bacaJson(req);
-      const b = bacaPermintaan(raw) as PermintaanNode;
+      const b = bacaPermintaan(raw, idServer) as PermintaanNode;
       if (!KECAMATAN.includes(b.kecamatan)) throw new HttpError(400, "kecamatan tidak valid");
       const ok: Peristiwa[] = [];
       const ditolak: BalasanSinkron["ditolak"] = [];
@@ -142,7 +156,7 @@ export function buatServer(o: OpsiServer): { server: Server; sinkronSekarang: ()
       const diterima = simpan(db, ok, "lokal");
       tulisMeta(db, `node:${b.kecamatan}:terakhir`, new Date().toISOString());
       const hal = ambilSejak(db, b.cursor, b.kecamatan);
-      return json(res, 200, { ...hal, diterima, ditolak, pengguna: daftarPengguna(db, b.kecamatan) } satisfies BalasanNode);
+      return json(res, 200, { ...hal, server: idServer, diterima, ditolak, pengguna: daftarPengguna(db, b.kecamatan) } satisfies BalasanNode);
     }
 
     if (req.method === "GET" && path === "/api/status") {
@@ -152,10 +166,24 @@ export function buatServer(o: OpsiServer): { server: Server; sinkronSekarang: ()
         peran: o.peran,
         kecamatan: kecamatanServer,
         jumlahPeristiwa: jumlah,
+        jumlahAgen: Object.fromEntries(KECAMATAN.map((k) =>
+          [k, daftarPengguna(db, k).filter((u) => u.peran === "agen" && u.aktif).length])),
         ...(o.peran === "node"
           ? { tertunda: tertunda(db), terakhirSinkronHulu: bacaMeta(db, "terakhirSinkronHulu") ?? null, galatHulu: bacaMeta(db, "galatHulu") ?? null }
-          : { node: Object.fromEntries(KECAMATAN.map((k) => [k, bacaMeta(db, `node:${k}:terakhir`) ?? null])) }),
-      });
+          : { node: Object.fromEntries(KECAMATAN.map((k) => [k, bacaMeta(db, `node:${k}:terakhir`) ?? null])) as StatusServer["node"] }),
+      } satisfies StatusServer & Record<string, unknown>);
+    }
+
+    if (path === "/api/pengguna") {
+      const admin = wajibLogin(req);
+      if (admin.peran !== "admin") throw new HttpError(403, "Hanya admin yang mengelola pengguna");
+      if (o.peran !== "pusat") throw new HttpError(404, "Pengguna hanya dikelola di server pusat");
+      if (req.method === "POST") {
+        const alasan = aturPengguna(db, await bacaJson(req), admin.id);
+        if (alasan) throw new HttpError(400, alasan);
+      }
+      const daftar: PenggunaAdmin[] = daftarPengguna(db).map(({ pinHash: _, ...u }) => u);
+      return json(res, 200, daftar);
     }
 
     if (req.method === "POST" && path === "/api/sinkron-hulu") {
