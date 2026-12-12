@@ -8,7 +8,7 @@ import { bacaMeta, daftarPengguna, tulisMeta } from "./db.ts";
 import { cocokKunci, login, penggunaDariToken, terkunci } from "./auth.ts";
 import { aturPengguna } from "./pengguna.ts";
 import { periksaBentuk, periksaIzin } from "./validasi.ts";
-import { ambilSejak, HALAMAN, simpan, sinkronHulu, tertunda } from "./sync.ts";
+import { ambilSejak, periksaKoreksi, HALAMAN, simpan, sinkronHulu, tertunda } from "./sync.ts";
 import type {
   BalasanNode, BalasanSinkron, Jenis, Kecamatan, Peristiwa, PenggunaNode, PermintaanNode, PermintaanSinkron,
   PenggunaAdmin, Peran, StatusServer,
@@ -132,7 +132,13 @@ export function buatServer(o: OpsiServer): { server: Server; sinkronSekarang: ()
         if (alasan) ditolak.push({ id: String((e as { id?: unknown })?.id ?? "?"), alasan });
         else ok.push(e as Peristiwa);
       }
-      const diterima = simpan(db, ok, "lokal");
+      const diterima = simpan(db, ok.filter((e) => e.jenis !== "koreksi"), "lokal");
+      // Corrections last and one by one: each may depend on a record or a correction from this same upload.
+      for (const e of ok.filter((x) => x.jenis === "koreksi")) {
+        const alasan = periksaKoreksi(db, e, p);
+        if (alasan) ditolak.push({ id: e.id, alasan });
+        else diterima.push(...simpan(db, [e], "lokal"));
+      }
       const lingkup = p.kecamatan ?? kecamatanServer ?? undefined;
       const hal = ambilSejak(db, b.cursor, lingkup);
       if (diterima.length && o.peran === "node") sinkronSekarang().catch(() => {}); // forward promptly when online

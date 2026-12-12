@@ -1,7 +1,7 @@
 // Formulas shared by the offline client and the servers, so a tariff or a KPI is computed identically everywhere.
 // KPI definitions follow the report's measurement matrix (Table 2.4); targets and baselines are the MOV statement.
 import type {
-  BarisTransaksi, Barang, Jenis, Kecamatan, Peristiwa, PeristiwaDari, RincianTarif, Tarif, Toko, Warga,
+  BarisTransaksi, Barang, Jenis, Kecamatan, Peran, Peristiwa, PeristiwaDari, RincianTarif, Tarif, Toko, Warga,
 } from "./types.ts";
 import { JENIS_MASTER } from "./types.ts";
 
@@ -53,7 +53,8 @@ export interface Keadaan {
   penerimaan: PeristiwaDari<"penerimaan">[];
   hitungFisik: PeristiwaDari<"hitungFisik">[];
   biayaOperasional: PeristiwaDari<"biayaOperasional">[];
-  dibatalkan: Set<string>; // ids voided by a koreksi event
+  dibatalkan: Map<string, PeristiwaDari<"koreksi">>; // voided id -> the koreksi that voided it
+  batal: Peristiwa[]; // voided records, kept for the audit trail (N6) and ignored by every formula
 }
 
 /** Key a master record is stored under (tariffs are one per product). */
@@ -64,11 +65,11 @@ function kunciMaster(e: Peristiwa): string {
 /** Fold an event log into current state: master data last-write-wins, voided business events dropped. */
 export function bangunKeadaan(semua: Iterable<Peristiwa>): Keadaan {
   const list = [...semua];
-  const dibatalkan = new Set(list.flatMap((e) => (e.jenis === "koreksi" ? [e.data.refId] : [])));
+  const dibatalkan = pertamaPer(list.filter((e) => e.jenis === "koreksi"), (e) => e.data.refId);
   const master = new Map<string, Peristiwa>(); // "jenis:key" -> winning event
   const k: Keadaan = {
     warga: new Map(), barang: new Map(), tarif: new Map(), toko: new Map(),
-    transaksi: [], pelunasan: [], pengiriman: [], penerimaan: [], hitungFisik: [], biayaOperasional: [], dibatalkan,
+    transaksi: [], pelunasan: [], pengiriman: [], penerimaan: [], hitungFisik: [], biayaOperasional: [], dibatalkan, batal: [],
   };
 
   for (const e of list) {
@@ -79,8 +80,8 @@ export function bangunKeadaan(semua: Iterable<Peristiwa>): Keadaan {
       const baru = (e.data as { diubahPada: string }).diubahPada;
       const lamaT = lama && (lama.data as { diubahPada: string }).diubahPada;
       if (!lama || baru > lamaT! || (baru === lamaT && e.id > lama.id)) master.set(key, e);
-    } else if (e.jenis !== "koreksi" && !dibatalkan.has(e.id)) {
-      (k[e.jenis] as Peristiwa[]).push(e);
+    } else if (e.jenis !== "koreksi") {
+      (dibatalkan.has(e.id) ? k.batal : k[e.jenis] as Peristiwa[]).push(e);
     }
   }
   for (const e of master.values()) {
@@ -241,5 +242,37 @@ export const BOLEH_MEMBUAT: Record<Jenis, readonly string[]> = {
   penerimaan: ["toko", "logistik"],
   hitungFisik: ["logistik", "keuangan"],
   biayaOperasional: ["keuangan"],
-  koreksi: ["keuangan", "logistik", "admin"],
+  koreksi: ["kader", "agen", "toko", "keuangan", "logistik", "admin"], // which records: see alasanTolakBatal
 };
+
+// ---------- voiding a record (N6) ----------
+
+/** Fixed reasons: quick to pick on a phone, and free text could leak a resident's name to roles that must not see it. */
+export const ALASAN_KOREKSI = ["Salah isi", "Tercatat dua kali", "Tidak jadi"] as const;
+
+/** Kinds an office role may void at any time, whoever recorded them. Kinds missing here cannot be voided at all. */
+const BATAL_KANTOR: Partial<Record<Peran, readonly Jenis[]>> = {
+  keuangan: ["transaksi", "pelunasan", "biayaOperasional"],
+  logistik: ["pengiriman", "penerimaan", "hitungFisik"],
+  admin: ["transaksi", "pelunasan", "biayaOperasional", "pengiriman", "penerimaan", "hitungFisik"],
+};
+const JAM_BATAL_SENDIRI = 24;
+
+/**
+ * Why `p` may not void `e` at time `waktu`, or null when allowed. Others may void only their own records within
+ * 24 hours: nobody can quietly drop an old late delivery to improve M3. `aktif` holds the records still in force;
+ * a settled bill or a received shipment must first have that later record voided.
+ */
+export function alasanTolakBatal(e: Peristiwa, p: { id: string; peran: Peran }, waktu: string, aktif: Peristiwa[]): string | null {
+  if (!BATAL_KANTOR.admin!.includes(e.jenis)) return "Jenis catatan ini tidak bisa dibatalkan";
+  if (!BATAL_KANTOR[p.peran]?.includes(e.jenis)) {
+    const bagian = BATAL_KANTOR.keuangan!.includes(e.jenis) ? "keuangan" : "logistik";
+    if (e.petugasId !== p.id) return `Hanya pencatatnya atau bagian ${bagian} yang bisa membatalkan`;
+    if (Date.parse(waktu) - Date.parse(e.dibuatPada) > JAM_BATAL_SENDIRI * 3_600_000) {
+      return `Sudah lewat ${JAM_BATAL_SENDIRI} jam. Minta bagian ${bagian} untuk membatalkan`;
+    }
+  }
+  if (aktif.some((x) => x.jenis === "pelunasan" && x.data.refId === e.id)) return "Sudah dibayar. Batalkan pembayarannya dulu";
+  if (aktif.some((x) => x.jenis === "penerimaan" && x.data.pengirimanId === e.id)) return "Sudah diterima toko. Batalkan penerimaannya dulu";
+  return null;
+}

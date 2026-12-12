@@ -2,7 +2,8 @@
 // a global id, so merging is "insert if not present": uploading twice or out of order is harmless.
 import type { Db } from "./db.ts";
 import { bacaMeta, nonaktifkanSelain, simpanPengguna, transaksiDb, tulisMeta } from "./db.ts";
-import type { BalasanNode, Kecamatan, Peristiwa, PermintaanNode } from "../shared/types.ts";
+import type { BalasanNode, Kecamatan, PenggunaNode, Peristiwa, PeristiwaDari, PermintaanNode } from "../shared/types.ts";
+import { alasanTolakBatal } from "../shared/rumus.ts";
 
 export const HALAMAN = 500; // events per sync page, small enough for a weak connection
 
@@ -14,6 +15,21 @@ export function simpan(db: Db, list: Peristiwa[], asal: "lokal" | "hulu", sekara
     st.run(x.id, x.jenis, x.kecamatan, asal, JSON.stringify(x));
     return x.id;
   }));
+}
+
+/** Check a void request against the stored record it refers to. Returns a reason, or null when allowed. */
+export function periksaKoreksi(db: Db, e: PeristiwaDari<"koreksi">, p: PenggunaNode): string | null {
+  // Uploaded again after a lost reply: it was allowed then, so later events must not turn it into a refusal.
+  if (db.prepare("SELECT 1 FROM peristiwa WHERE id = ?").get(e.id)) return null;
+  const ref = db.prepare("SELECT json FROM peristiwa WHERE id = ?").get(e.data.refId) as { json: string } | undefined;
+  if (!ref) return "Catatan yang dibatalkan tidak ditemukan";
+  const asal = JSON.parse(ref.json) as Peristiwa;
+  if (asal.kecamatan !== e.kecamatan) return "Kecamatan tidak sama dengan catatan asal";
+  // ponytail: scans all settlements and receipts; corrections are rare. Add an indexed ref column if that changes.
+  const aktif = db.prepare(`SELECT json FROM peristiwa WHERE jenis IN ('pelunasan', 'penerimaan')
+    AND ? IN (json ->> '$.data.refId', json ->> '$.data.pengirimanId')
+    AND id NOT IN (SELECT json ->> '$.data.refId' FROM peristiwa WHERE jenis = 'koreksi')`).all(asal.id) as { json: string }[];
+  return alasanTolakBatal(asal, p, e.dibuatPada, aktif.map((r) => JSON.parse(r.json) as Peristiwa));
 }
 
 /**

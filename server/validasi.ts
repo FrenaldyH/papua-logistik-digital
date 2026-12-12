@@ -2,7 +2,7 @@
 // before it is stored, so a malformed or forged event can never reach the KPI formulas.
 import type { Jenis, Peristiwa, PenggunaNode, Kecamatan } from "../shared/types.ts";
 import { KECAMATAN } from "../shared/types.ts";
-import { BOLEH_MEMBUAT } from "../shared/rumus.ts";
+import { ALASAN_KOREKSI, BOLEH_MEMBUAT } from "../shared/rumus.ts";
 
 type Cek = (v: unknown) => boolean;
 
@@ -41,7 +41,7 @@ const BENTUK: Record<Jenis, Cek> = {
   penerimaan: objek({ pengirimanId: teks, mutu: salahSatu("baik", "rusak", "kurang"), catatan: teksOpsional }),
   hitungFisik: objek({ barangId: teks, lokasi: teks, catatanSistem: angka, fisik: angka }),
   biayaOperasional: objek({ bulan: pola(/^\d{4}-\d{2}$/), jumlah: angka }),
-  koreksi: objek({ refId: teks, alasan: teks }),
+  koreksi: objek({ refId: teks, alasan: salahSatu(...ALASAN_KOREKSI) }),
 };
 
 const MAKS_JAM_KE_DEPAN = 24; // tolerate device clock drift, reject obviously future timestamps

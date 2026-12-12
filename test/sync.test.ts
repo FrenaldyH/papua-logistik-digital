@@ -8,7 +8,7 @@ import { hashPin } from "../server/auth.ts";
 import { buatServer } from "../server/app.ts";
 import { semuaPeristiwa, simpan } from "../server/sync.ts";
 import type { BalasanSinkron, Peristiwa, Sesi } from "../shared/types.ts";
-import { barisTransaksi } from "../shared/rumus.ts";
+import { bangunKeadaan, barisTransaksi } from "../shared/rumus.ts";
 
 const KUNCI = "kunci-uji";
 const sekarang = new Date().toISOString();
@@ -159,6 +159,56 @@ test("a replaced server resends everything instead of trusting a cursor from the
   assert.ok(ids.includes("ev-warga") && ids.includes("ev-trx"));
   assert.equal((await kirim(`${urlNode}/api/login`, { id: "kader.a", pin: "123456" })).status, 200);
   nodePindah.berhenti();
+});
+
+test("voiding a record (N6): own and recent only, dependants first, staff by area", async () => {
+  simpanPengguna(dbPusat, { id: "kader.a2", nama: "Kader A2", peran: "kader", kecamatan: "A", pinHash: hashPin("555555"), aktif: true });
+  simpanPengguna(dbPusat, { id: "keuangan", nama: "Keuangan", peran: "keuangan", kecamatan: null, pinHash: hashPin("666666"), aktif: true });
+  simpanPengguna(dbPusat, { id: "logistik", nama: "Logistik", peran: "logistik", kecamatan: null, pinHash: hashPin("777777"), aktif: true });
+  await node.sinkronSekarang();
+  /** Log in and return an uploader that gives back accepted ids and refusal reasons. */
+  const sebagai = async (url: string, id: string, pin: string) => {
+    const { body: sesi } = await kirim(`${url}/api/login`, { id, pin });
+    return async (...peristiwa: Peristiwa[]) => {
+      const { body } = await kirim(`${url}/api/sync`, { cursor: 0, peristiwa }, sesi.token);
+      return { ok: body.diterima as string[], tolak: (body.ditolak as { alasan: string }[]).map((d) => d.alasan) };
+    };
+  };
+  const koreksi = (id: string, refId: string, x: Partial<Peristiwa> = {}) => ev(id, { jenis: "koreksi", data: { refId, alasan: "Salah isi" }, ...x } as Partial<Peristiwa>);
+  const kader = await sebagai(urlNode, "kader.a", "123456");
+  const kader2 = await sebagai(urlNode, "kader.a2", "555555");
+
+  // Correction listed before its record in one upload: still accepted.
+  const salah = ev("ev-salah", { ...trx, id: "ev-salah" } as Peristiwa);
+  assert.deepEqual((await kader(koreksi("k-1", "ev-salah"), salah)).ok, ["ev-salah", "k-1"]);
+
+  // ev-trx was settled in an earlier test: refused until the settlement itself is voided.
+  assert.match((await kader(koreksi("k-2", "ev-trx"))).tolak[0], /Sudah dibayar/);
+  assert.match((await kader2(koreksi("k-3", "ev-bayar-masuk", { petugasId: "kader.a2" }))).tolak[0], /pencatatnya/);
+  assert.deepEqual((await kader(koreksi("k-4", "ev-bayar-masuk"), koreksi("k-5", "ev-trx"))).ok, ["k-4", "k-5"]);
+
+  // Re-upload after a lost reply stays accepted; unknown records, free-text reasons and master data do not.
+  assert.deepEqual((await kader(koreksi("k-5", "ev-trx"))).ok, ["k-5"]);
+  assert.match((await kader(koreksi("k-6", "tidak-ada"))).tolak[0], /tidak ditemukan/);
+  assert.equal((await kader(ev("k-7", { jenis: "koreksi", data: { refId: "ev-trx", alasan: "Maria K. salah" } }))).tolak.length, 1);
+  assert.match((await kader(koreksi("k-8", "ev-warga"))).tolak[0], /tidak bisa dibatalkan/);
+
+  // Older than 24 hours: not by the kader, but by finance at central; logistics has no say over transactions.
+  const lama = ev("ev-lama", { ...trx, id: "ev-lama", dibuatPada: new Date(Date.now() - 25 * 3_600_000).toISOString() } as Peristiwa);
+  await kader(lama);
+  assert.match((await kader(koreksi("k-9", "ev-lama"))).tolak[0], /24 jam/);
+  await node.sinkronSekarang();
+  const keuangan = await sebagai(urlPusat, "keuangan", "666666"), logistik = await sebagai(urlPusat, "logistik", "777777");
+  assert.equal((await logistik(koreksi("k-10", "ev-lama", { petugasId: "logistik" }))).tolak.length, 1);
+  assert.equal((await keuangan(koreksi("k-11", "ev-lama", { petugasId: "keuangan", kecamatan: null }))).tolak.length, 1, "must carry the record's district");
+  assert.deepEqual((await keuangan(koreksi("k-12", "ev-lama", { petugasId: "keuangan" }))).ok, ["k-12"]);
+
+  // The void travels back to the district node; the record itself is kept.
+  await node.sinkronSekarang();
+  const k = bangunKeadaan(semuaPeristiwa(dbNode));
+  assert.equal(k.transaksi.length, 0);
+  assert.deepEqual(k.batal.map((e) => e.id).sort(), ["ev-bayar-masuk", "ev-lama", "ev-salah", "ev-trx"]);
+  assert.equal(k.dibatalkan.get("ev-lama")!.petugasId, "keuangan");
 });
 
 test("central rejects a node with the wrong key, and requests without a session", async () => {

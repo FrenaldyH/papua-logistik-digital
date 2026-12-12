@@ -35,7 +35,9 @@ export async function sinkron(): Promise<void> {
   ubah({ sedang: true });
   try {
     for (;;) {
-      const keluar = await db.peristiwa.where("status").equals(TERTUNDA).limit(HALAMAN).toArray();
+      // Oldest first: a correction must not arrive before the record it voids.
+      const keluar = (await db.peristiwa.where("status").equals(TERTUNDA).toArray())
+        .sort((a, b) => a.e.dibuatPada.localeCompare(b.e.dibuatPada)).slice(0, HALAMAN);
       const cursor = (await bacaMeta<number>("cursor")) ?? 0;
       const server = await bacaMeta<string>("server");
       const perangkat = await idPerangkat();
