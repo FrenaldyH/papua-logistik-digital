@@ -18,6 +18,11 @@ export function useKeadaan(): Keadaan & { siap: boolean; lengkap: boolean } {
   return useMemo(() => ({ ...bangunKeadaan((baca?.rows ?? []).map((r) => r.e)), siap: baca !== undefined, lengkap: baca?.lengkap ?? false }), [baca]);
 }
 
+/** Live count of own records the server refused. */
+export function useJumlahDitolak(): number {
+  return useLiveQuery(() => db.peristiwa.where("status").equals(DITOLAK).count(), [], 0);
+}
+
 /** Live count of events waiting for upload. */
 export function useJumlahTertunda(): number {
   return useLiveQuery(() => db.peristiwa.where("status").equals(TERTUNDA).count(), [], 0);

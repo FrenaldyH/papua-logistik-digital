@@ -5,7 +5,8 @@ import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttr
 import { ArrowLeft, CircleAlert, CircleCheck, CloudOff, Info, LoaderCircle, Minus, RefreshCw, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useStatusSinkron, sinkron } from "./lib/sync.ts";
-import { useJumlahTertunda } from "./lib/keadaan.ts";
+import { useJumlahDitolak, useJumlahTertunda } from "./lib/keadaan.ts";
+import { pindah } from "./lib/rute.ts";
 
 /** Join class names, skipping falsy ones. */
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
@@ -194,5 +195,16 @@ export function BadgeKoneksi() {
     <button onClick={() => sinkron()} aria-live="polite" title="Ketuk untuk sinkron sekarang" className="min-h-12">
       <Tag nada={nada} ikon={Ikon} className={s.sedang ? "[&>svg]:animate-spin" : undefined}>{teks}</Tag>
     </button>
+  );
+}
+
+/** Shown on both home screens while refused records exist: the green badge alone would suggest all is well. */
+export function PeringatanDitolak() {
+  const n = useJumlahDitolak();
+  if (!n) return null;
+  return (
+    <p role="alert" className="my-3 rounded-lg bg-bahaya-latar p-3 font-semibold text-bahaya">
+      {n} catatan Anda ditolak server. <button className="min-h-12 underline" onClick={() => pindah("/sinkron")}>Lihat alasannya</button>
+    </p>
   );
 }

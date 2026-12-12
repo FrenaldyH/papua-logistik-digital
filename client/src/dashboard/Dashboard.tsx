@@ -1,21 +1,20 @@
 // Staff shell (F7): sidebar navigation, one shared state subscription, the district filter, and route choice.
 import { useEffect, useState, type ComponentType } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import { ClipboardList, LayoutDashboard, LogOut, RadioTower, RefreshCw, Tags, Truck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ClipboardList, History, LayoutDashboard, LogOut, RadioTower, RefreshCw, Tags, Truck, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Kecamatan, Peran, Sesi, StatusServer } from "../../../shared/types.ts";
 import { KECAMATAN } from "../../../shared/types.ts";
 import Sinkron from "../lapangan/Sinkron.tsx";
 import Terima from "../lapangan/Terima.tsx";
 import { api } from "../lib/api.ts";
-import { DITOLAK, db } from "../lib/db.ts";
 import { useKeadaan } from "../lib/keadaan.ts";
-import { pindah, useRute } from "../lib/rute.ts";
+import { useRute } from "../lib/rute.ts";
 import { keluar } from "../lib/sesi.ts";
-import { BadgeKoneksi, Daftar, RingkasanGalat, cx } from "../ui.tsx";
+import { BadgeKoneksi, Daftar, PeringatanDitolak, RingkasanGalat, cx } from "../ui.tsx";
 import type { PropHalaman } from "./bagian.tsx";
 import InputData from "./InputData.tsx";
 import KelolaPengguna from "./KelolaPengguna.tsx";
 import Ringkasan from "./Ringkasan.tsx";
+import RiwayatCatatan from "./RiwayatCatatan.tsx";
 import StatusNode from "./StatusNode.tsx";
 import TabelPengiriman from "./TabelPengiriman.tsx";
 import TabelTarif from "./TabelTarif.tsx";
@@ -27,6 +26,7 @@ const HALAMAN: { rute: string; label: string; ikon: LucideIcon; isi: ComponentTy
   { rute: "/pengiriman", label: "Pengiriman", ikon: Truck, isi: TabelPengiriman },
   { rute: "/pembayaran", label: "Pembayaran", ikon: Wallet, isi: UmurBayar },
   { rute: "/data", label: "Input data", ikon: ClipboardList, isi: InputData, peran: ["keuangan", "logistik"] },
+  { rute: "/riwayat", label: "Riwayat", ikon: History, isi: RiwayatCatatan },
   { rute: "/tarif", label: "Tarif", ikon: Tags, isi: TabelTarif },
   { rute: "/node", label: "Node", ikon: RadioTower, isi: StatusNode },
   { rute: "/pengguna", label: "Pengguna", ikon: Users, isi: KelolaPengguna, peran: ["admin"] },
@@ -51,7 +51,6 @@ export default function Dashboard({ sesi }: { sesi: Sesi }) {
   const status = useStatusServer();
   const [kecamatan, setKecamatan] = useState<Kecamatan | null>(null);
   const [galat, setGalat] = useState<string>();
-  const ditolak = useLiveQuery(() => db.peristiwa.where("status").equals(DITOLAK).count(), [], 0);
 
   const { peran, nama } = sesi.pengguna;
   if (rute === "/sinkron") return <Sinkron />;
@@ -86,8 +85,7 @@ export default function Dashboard({ sesi }: { sesi: Sesi }) {
             {status?.peran === "node" && <p>Terhubung ke node Kecamatan {status.kecamatan}: hanya data kecamatan ini yang tampil.</p>}
           </div>
           <RingkasanGalat galat={galat ? [{ pesan: galat }] : []} />
-          {ditolak > 0 && <p role="alert" className="mb-4 rounded-lg bg-bahaya-latar p-3 font-semibold text-bahaya">
-            {ditolak} catatan Anda ditolak server. <button className="min-h-12 underline" onClick={() => pindah("/sinkron")}>Lihat alasannya</button></p>}
+          <PeringatanDitolak />
           {k.lengkap ? <Isi k={k} sesi={sesi} kecamatan={kecamatan} saring={saring} status={status} />
             : <p role="status" className="text-lg">Mengunduh data… Angka tampil setelah semua data diterima.</p>}
         </div>

@@ -4,16 +4,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { RefreshCw } from "lucide-react";
 import type { Jenis } from "../../../shared/types.ts";
 import { DITOLAK, TERKIRIM, bacaMeta, db } from "../lib/db.ts";
+import { LABEL_JENIS, waktu } from "../lib/catatan.ts";
 import { pindah } from "../lib/rute.ts";
 import { sinkron, useStatusSinkron } from "../lib/sync.ts";
 import { BadgeKoneksi, BilahAtas, DaftarPeriksa, Tag, Tombol } from "../ui.tsx";
-
-const LABEL: Partial<Record<Jenis, string>> = {
-  warga: "Warga baru", transaksi: "Transaksi", pelunasan: "Pelunasan", pengiriman: "Pengiriman",
-  penerimaan: "Penerimaan barang", koreksi: "Koreksi",
-  hitungFisik: "Hitung fisik", biayaOperasional: "Biaya operasional", tarif: "Tarif",
-};
-const waktu = (iso: string) => new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
 
 /** Sync status and the device's outbox. */
 export default function Sinkron() {
@@ -27,7 +21,7 @@ export default function Sinkron() {
   // Pending records counted per kind, e.g. "Transaksi: 2".
   const hitung: Partial<Record<Jenis, number>> = {};
   for (const b of tertunda) hitung[b.jenis] = (hitung[b.jenis] ?? 0) + 1;
-  const perJenis = Object.entries(hitung).map(([j, n]) => `${LABEL[j as Jenis] ?? j}: ${n}`);
+  const perJenis = Object.entries(hitung).map(([j, n]) => `${LABEL_JENIS[j as Jenis] ?? j}: ${n}`);
 
   return (
     <>
@@ -47,16 +41,18 @@ export default function Sinkron() {
         {ditolak.length > 0 && (
           <section aria-labelledby="judul-ditolak" className="mt-8">
             <h2 id="judul-ditolak" className="text-2xl font-bold">Ditolak server ({ditolak.length})</h2>
-            <p className="mb-3 text-redup">Catatan ini tidak dihitung. Laporkan ke admin koperasi.</p>
+            <p className="mb-3 text-redup">Catatan ini tidak dihitung. Baca alasannya, lalu hubungi kantor koperasi bila perlu dibantu.</p>
             <ul className="divide-y divide-garis rounded-lg border border-garis bg-kartu">
               {ditolak.map((b) => (
                 <li key={b.id} className="p-3">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{LABEL[b.jenis] ?? b.jenis}</span>
+                    <span className="font-semibold">{LABEL_JENIS[b.jenis] ?? b.jenis}</span>
                     <Tag nada="bahaya">Ditolak</Tag>
                   </span>
                   <span className="block text-redup">{waktu(b.e.dibuatPada)}</span>
                   <span className="block">Alasan: {b.alasan ?? "tidak disebutkan"}</span>
+                  {/* A refused void holds no data of its own, so it may be dismissed. Other refused records are the only copy. */}
+                  {b.jenis === "koreksi" && <Tombol varian="kedua" className="mt-2" onClick={() => db.peristiwa.delete(b.id)}>Mengerti, hilangkan</Tombol>}
                 </li>
               ))}
             </ul>
