@@ -1,8 +1,8 @@
 // UI primitives. Forms follow GOV.UK patterns (error summary, label + hint + inline error, tags);
 // field navigation follows low-literacy guidance (big icon + label tiles, connection always visible).
 // Status is never shown by colour alone: every tag carries an icon and a word.
-import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
-import { ArrowLeft, CircleAlert, CircleCheck, CloudOff, Info, LoaderCircle, RefreshCw, TriangleAlert, Wifi, WifiOff } from "lucide-react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { ArrowLeft, CircleAlert, CircleCheck, CloudOff, Info, LoaderCircle, Minus, RefreshCw, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useStatusSinkron, sinkron } from "./lib/sync.ts";
 import { useJumlahTertunda } from "./lib/keadaan.ts";
@@ -32,6 +32,7 @@ const NADA = {
   waspada: { kelas: "bg-waspada-latar text-waspada", ikon: TriangleAlert },
   bahaya: { kelas: "bg-bahaya-latar text-bahaya", ikon: CircleAlert },
   info: { kelas: "bg-info-latar text-info", ikon: Info },
+  netral: { kelas: "bg-latar text-redup", ikon: Minus },
 } as const;
 export type Nada = keyof typeof NADA;
 
@@ -49,12 +50,13 @@ export function Tag({ nada, ikon, children, className }: { nada: Nada; ikon?: Lu
 /** GOV.UK error summary: focused on appear, each error links to its field. */
 export function RingkasanGalat({ galat }: { galat: { id?: string; pesan: string }[] }) {
   const ref = useRef<HTMLDivElement>(null);
+  const judul = useId(); // two forms can show a summary on the same page
   useEffect(() => { if (galat.length) ref.current?.focus(); }, [galat]);
   if (!galat.length) return null;
   return (
-    <div ref={ref} tabIndex={-1} role="alert" aria-labelledby="judul-galat"
+    <div ref={ref} tabIndex={-1} role="alert" aria-labelledby={judul}
       className="mb-6 rounded-lg border-4 border-bahaya bg-kartu p-4 outline-none">
-      <h2 id="judul-galat" className="text-xl font-bold">Ada yang perlu diperbaiki</h2>
+      <h2 id={judul} className="text-xl font-bold">Ada yang perlu diperbaiki</h2>
       <ul className="mt-2 list-none space-y-1">
         {galat.map((g) => (
           <li key={g.pesan}>
@@ -79,6 +81,21 @@ export function Isian({ id, label, petunjuk, galat, className, ...p }:
       <input id={id} aria-describedby={terkait} aria-invalid={!!galat || undefined} {...p}
         className={cx("mt-1 block min-h-12 w-full rounded-lg border-2 bg-kartu px-3 text-lg",
           galat ? "border-bahaya" : "border-teks", className)} />
+    </div>
+  );
+}
+
+/** Labelled native select, same look and error pattern as Isian. */
+export function Daftar({ id, label, galat, opsi, className, ...p }:
+  SelectHTMLAttributes<HTMLSelectElement> & { id: string; label: string; galat?: string; opsi: { nilai: string; label: string }[] }) {
+  return (
+    <div className={cx("mb-5", galat && "border-l-4 border-bahaya pl-4", className)}>
+      <label htmlFor={id} className="block text-lg font-semibold">{label}</label>
+      {galat && <p id={`${id}-galat`} className="font-semibold text-bahaya"><span className="sr-only">Galat: </span>{galat}</p>}
+      <select id={id} aria-describedby={galat ? `${id}-galat` : undefined} aria-invalid={!!galat || undefined} {...p}
+        className={cx("mt-1 block min-h-12 w-full rounded-lg border-2 bg-kartu px-3 text-lg", galat ? "border-bahaya" : "border-teks")}>
+        {opsi.map((o) => <option key={o.nilai} value={o.nilai}>{o.label}</option>)}
+      </select>
     </div>
   );
 }
@@ -168,9 +185,9 @@ export function BadgeKoneksi() {
   const s = useStatusSinkron();
   const n = useJumlahTertunda();
   const [nada, Ikon, teks]: [Nada, LucideIcon, string] =
-    !s.online ? ["waspada", WifiOff, n ? `Offline · ${n} belum terkirim` : "Offline · data tersimpan di HP"]
+    !s.online ? ["waspada", WifiOff, n ? `Offline · ${n} belum terkirim` : "Offline · data tersimpan"]
     : s.sedang ? ["info", LoaderCircle, "Menyinkronkan…"]
-    : s.galat ? ["waspada", CloudOff, n ? `Node tak terjangkau · ${n} belum terkirim` : "Node tak terjangkau"]
+    : s.galat ? ["waspada", CloudOff, n ? `Server tak terjangkau · ${n} belum terkirim` : "Server tak terjangkau"]
     : n ? ["info", RefreshCw, `${n} belum terkirim`]
     : ["sukses", Wifi, "Online · semua terkirim"];
   return (

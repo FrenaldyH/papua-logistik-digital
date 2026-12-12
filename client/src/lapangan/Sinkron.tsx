@@ -11,6 +11,7 @@ import { BadgeKoneksi, BilahAtas, DaftarPeriksa, Tag, Tombol } from "../ui.tsx";
 const LABEL: Partial<Record<Jenis, string>> = {
   warga: "Warga baru", transaksi: "Transaksi", pelunasan: "Pelunasan", pengiriman: "Pengiriman",
   penerimaan: "Penerimaan barang", koreksi: "Koreksi",
+  hitungFisik: "Hitung fisik", biayaOperasional: "Biaya operasional", tarif: "Tarif",
 };
 const waktu = (iso: string) => new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
 
@@ -41,7 +42,7 @@ export default function Sinkron() {
         <Tombol className="w-full" disabled={s.sedang || !s.online} onClick={() => sinkron()}>
           <RefreshCw aria-hidden className={s.sedang ? "animate-spin" : undefined} /> {s.sedang ? "Menyinkronkan…" : "Sinkron sekarang"}
         </Tombol>
-        {!s.online && <p className="mt-2 text-redup">Tidak ada sinyal. Catatan tetap tersimpan di HP dan terkirim otomatis saat sinyal kembali.</p>}
+        {!s.online && <p className="mt-2 text-redup">Tidak ada sinyal. Catatan tetap tersimpan di perangkat ini dan terkirim otomatis saat sinyal kembali.</p>}
 
         {ditolak.length > 0 && (
           <section aria-labelledby="judul-ditolak" className="mt-8">

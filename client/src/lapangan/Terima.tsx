@@ -46,7 +46,8 @@ export default function Terima({ sesi }: { sesi: Sesi }) {
     else if (mutu !== "baik" && !catatan.trim()) g.push({ id: "catatan", pesan: "Tulis apa yang rusak atau kurang" });
     setGalat(g);
     if (g.length) return;
-    const e = await catat("penerimaan", { pengirimanId: dipilih!.id, mutu: mutu!, ...(mutu !== "baik" ? { catatan: catatan.trim() } : {}) });
+    const e = await catat("penerimaan", { pengirimanId: dipilih!.id, mutu: mutu!, ...(mutu !== "baik" ? { catatan: catatan.trim() } : {}) },
+      dipilih!.kecamatan); // logistics staff have no district of their own
     setTersimpan(e as PeristiwaDari<"penerimaan">);
   }
 
