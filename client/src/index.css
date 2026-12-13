@@ -38,3 +38,9 @@
     outline-offset: 2px;
   }
 }
+
+/* Row numbers for every dashboard table: one generated first column, header "No". */
+.bernomor { counter-reset: baris; }
+.bernomor thead tr::before, .bernomor tbody tr:not(.kosong)::before { display: table-cell; padding: 0.5rem 0.75rem; vertical-align: middle; }
+.bernomor thead tr::before { content: "No"; font-weight: 600; text-align: left; }
+.bernomor tbody tr:not(.kosong)::before { counter-increment: baris; content: counter(baris); }

@@ -43,10 +43,10 @@ export default function Sinkron() {
             <h2 id="judul-ditolak" className="text-2xl font-bold">Ditolak server ({ditolak.length})</h2>
             <p className="mb-3 text-redup">Catatan ini tidak dihitung. Baca alasannya, lalu hubungi kantor koperasi bila perlu dibantu.</p>
             <ul className="divide-y divide-garis rounded-lg border border-garis bg-kartu">
-              {ditolak.map((b) => (
+              {ditolak.map((b, i) => (
                 <li key={b.id} className="p-3">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{LABEL_JENIS[b.jenis] ?? b.jenis}</span>
+                    <span className="font-semibold">{i + 1}. {LABEL_JENIS[b.jenis] ?? b.jenis}</span>
                     <Tag nada="bahaya">Ditolak</Tag>
                   </span>
                   <span className="block text-redup">{waktu(b.e.dibuatPada)}</span>

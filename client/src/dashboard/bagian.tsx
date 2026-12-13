@@ -51,13 +51,13 @@ export interface Kolom { judul: string; kanan?: boolean }
 export function Tabel({ nama, kolom, children, kosong }: { nama: string; kolom: Kolom[]; children: ReactNode[]; kosong: string }) {
   return (
     <div tabIndex={0} role="region" aria-label={nama} className="overflow-x-auto rounded-xl border border-garis bg-kartu">
-      <table className="w-full text-base tabular-nums [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+      <table className="bernomor w-full text-base tabular-nums [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
         <caption className="sr-only">{nama}</caption>
         <thead className="border-b border-garis bg-latar">
           <tr>{kolom.map((c) => <th key={c.judul} scope="col" className={cx("whitespace-nowrap font-semibold", c.kanan ? "text-right" : "text-left")}>{c.judul}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-garis">
-          {children.length ? children : <tr><td colSpan={kolom.length} className="text-redup">{kosong}</td></tr>}
+          {children.length ? children : <tr className="kosong"><td colSpan={kolom.length + 1} className="text-redup">{kosong}</td></tr>}
         </tbody>
       </table>
     </div>
