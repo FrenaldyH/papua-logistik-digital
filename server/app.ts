@@ -114,6 +114,9 @@ export function buatServer(o: OpsiServer): { server: Server; sinkronSekarang: ()
 
   /** Route API requests. */
   async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+    // Public: the login screen names which server this address belongs to.
+    if (req.method === "GET" && path === "/api/info") return json(res, 200, { peran: o.peran, kecamatan: kecamatanServer });
+
     if (req.method === "POST" && path === "/api/login") {
       const b = (await bacaJson(req)) as { id?: unknown; pin?: unknown };
       if (typeof b?.id !== "string" || typeof b.pin !== "string") throw new HttpError(400, "Isi nama pengguna dan PIN");
